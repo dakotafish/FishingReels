@@ -8,11 +8,13 @@ from itsdangerous import TimestampSigner
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from app.api.deps import get_current_user_optional, get_db
+from app.api.deps import get_current_user_optional, get_db, get_http_client
 from app.core.config import SESSION_COOKIE_NAME, settings
 from app.main import app
 from app.models.enums import UserType
-from app.models.user import User
+from app.models.angler import Angler
+from app.models.user import AnglerUser, User
+from tests.google_fakes import FakeGoogle
 
 @pytest.fixture
 async def client():
@@ -111,3 +113,34 @@ def make_user(db_session: AsyncSession):
         return user
 
     return _make
+
+
+@pytest.fixture
+def make_angler_user(db_session: AsyncSession, make_user):
+    """Factory persisting a User who has claimed an Angler profile."""
+
+    async def _make(**fields) -> User:
+        user = await make_user(**fields)
+        angler = Angler(id=uuid.uuid4(), display_name="Test Angler",
+                        slug=f"angler-{uuid.uuid4().hex[:8]}")
+        db_session.add(angler)
+        db_session.add(AnglerUser(user_id=user.id, angler_id=angler.id))
+        await db_session.flush()
+        return user
+
+    return _make
+
+
+@pytest.fixture
+def fake_google():
+    """Route the app's outbound HTTP to a ``FakeGoogle``; yields it so tests can
+    set its behaviour and inspect the requests it saw."""
+    fake = FakeGoogle()
+
+    async def _client():
+        async with fake.http_client() as client:
+            yield client
+
+    app.dependency_overrides[get_http_client] = _client
+    yield fake
+    app.dependency_overrides.pop(get_http_client, None)

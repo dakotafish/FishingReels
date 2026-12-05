@@ -12,7 +12,7 @@ from app.models.enums import UserType
 from app.models.user import AnglerUser, User
 from app.repositories.angler import AnglerRepository
 from app.repositories.user import UserRepository
-from app.services.google_oauth import GoogleIdentity
+from app.integrations.google.oauth import GoogleIdentity
 from app.services.slug import generate_unique_slug
 
 
@@ -66,6 +66,9 @@ class AuthService:
             return await self._upsert(identity)
 
     async def _upsert(self, identity: GoogleIdentity) -> User:
+        if identity.email is None:
+            # The login grant validates with require_email=True; this is a bug guard.
+            raise ValueError("Sign-in identity has no email")
         user = await self.user_repo.get_by_google_sub(identity.sub)
         is_new = user is None
         if user is None:
@@ -85,7 +88,7 @@ class AuthService:
         return user
 
     async def _provision_angler(self, user: User, identity: GoogleIdentity) -> None:
-        display_name = (identity.name or identity.email.split("@")[0])[:120]
+        display_name = (identity.name or user.email.split("@")[0])[:120]
         slug = await generate_unique_slug(display_name, self.angler_repo.slug_exists)
         # Explicit ids: column defaults only fire at flush, and the link needs both.
         angler = Angler(

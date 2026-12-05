@@ -73,6 +73,34 @@ erDiagram
         uuid angler_id FK "unique, an angler is claimed by at most one user"
     }
 
+    GoogleAccountLink {
+        uuid id PK
+        timestamptz created_at
+        timestamptz updated_at
+        uuid user_id FK "unique, one YouTube grant per user"
+        varchar google_sub "255, connected account; may differ from User.google_sub"
+        varchar google_email "320, nullable (Brand Accounts)"
+        text scopes "space-delimited, as granted"
+        text access_token_encrypted "Fernet, nullable (wiped on revoke)"
+        text refresh_token_encrypted "Fernet, nullable (wiped on revoke)"
+        timestamptz access_token_expires_at "nullable"
+        google_account_status status "default active"
+        timestamptz last_refreshed_at "nullable"
+    }
+
+    YouTubeChannel {
+        uuid id PK
+        timestamptz created_at
+        timestamptz updated_at
+        uuid link_id FK "unique, a grant covers one channel"
+        varchar youtube_channel_id "64, UC..., unique where active"
+        varchar title "255"
+        varchar thumbnail_url "2048, nullable"
+        bool active "mirrors link status; drives the partial unique index"
+        bool live_enabled "nullable, null = unknown"
+        timestamptz live_checked_at "nullable, last confirmed"
+    }
+
     Angler ||--o{ AnglerStream : has
     AnglerStream }o--|| Stream : has
 
@@ -124,6 +152,8 @@ erDiagram
     
     User ||--o| AnglerUser : is 
     AnglerUser |o--|| Angler : is
+    User ||--o| GoogleAccountLink : connects
+    GoogleAccountLink ||--o| YouTubeChannel : covers
     User ||--o{ TourneyStaff : is 
     TourneyStaff }o--|| Tourney : has
 ```
@@ -137,6 +167,11 @@ erDiagram
   - `StreamKey.key_type` — `angler` | `tourney` (native PG enum `stream_key_type`)
   - `StreamKey.status` — `active` | `revoked` (native PG enum `stream_key_status`)
   - `User.user_type` — `angler` | `tourney` | `admin` (native PG enum `user_type`; only `angler` is reachable via sign-in, `admin` is granted with `python -m app.cli make-admin`)
+  - `GoogleAccountLink.status` — `active` | `revoked` (native PG enum `google_account_status`; `revoked` covers both a user disconnect and Google rejecting the refresh token)
   - `SponsorAsset.asset_type`
   - `TourneyParticipantCatch.catch_type`
 
+## Notes
+
+- **One YouTube channel per active Castline user.** `YouTubeChannel.youtube_channel_id` has a *partial* unique index (`WHERE active`). Postgres can't index across tables, so `YouTubeChannel.active` deliberately mirrors `GoogleAccountLink.status == active`. Only `YouTubeIntegrationService` / `GoogleTokenProvider` change a link's status, and they always set both together (`GoogleAccountLink.mark_revoked()`). A revoked link keeps its row and channel details so the UI can show what was connected, and the channel is freed for another user.
+- **Tokens at rest are ciphertext** (`app/core/crypto.py`, keyed by `TOKEN_ENCRYPTION_KEY`) and never appear in any response schema.

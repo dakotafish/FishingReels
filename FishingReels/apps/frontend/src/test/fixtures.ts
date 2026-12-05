@@ -1,4 +1,4 @@
-import type { Angler, Me, Stream } from "@/api/client"
+import type { Angler, Me, Stream, YouTubeIntegration } from "@/api/client"
 
 let seq = 0
 
@@ -54,6 +54,26 @@ export function makeMe(overrides: Partial<Me> = {}): Me {
       user_type: "angler",
     },
     angler: makeAngler(),
+    ...overrides,
+  }
+}
+
+// Builds a connected /api/integrations/youtube payload; override per test
+// (e.g. status: "not_connected", channel: null).
+export function makeYouTubeIntegration(
+  overrides: Partial<YouTubeIntegration> = {},
+): YouTubeIntegration {
+  seq += 1
+  return {
+    status: "connected",
+    google_email: `channel${seq}@example.com`,
+    channel: {
+      youtube_channel_id: `UC-${seq}`,
+      title: `Channel ${seq}`,
+      thumbnail_url: null,
+      live_enabled: true,
+      live_checked_at: "2026-12-01T12:00:00Z",
+    },
     ...overrides,
   }
 }

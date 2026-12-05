@@ -2,29 +2,10 @@
 
 from urllib.parse import parse_qs, urlsplit
 
-import httpx
-import pytest
-
-from app.api.deps import get_http_client
 from app.core.config import SESSION_COOKIE_NAME
-from app.main import app
+from app.integrations.google.oauth import TOKEN_URL
 from tests.conftest import session_cookie, sign_in
-from tests.google_fakes import make_id_token, token_endpoint
-
-
-@pytest.fixture
-def fake_google():
-    """Route outbound HTTP to a MockTransport handler set by the test."""
-    state = {"handler": token_endpoint()}
-
-    async def _client():
-        transport = httpx.MockTransport(lambda req: state["handler"](req))
-        async with httpx.AsyncClient(transport=transport) as client:
-            yield client
-
-    app.dependency_overrides[get_http_client] = _client
-    yield state
-    app.dependency_overrides.pop(get_http_client, None)
+from tests.google_fakes import form, make_id_token
 
 
 async def _start_login(client, next_path: str | None = None) -> str:
@@ -44,13 +25,13 @@ async def test_login_redirects_to_google_with_pkce(anon_client, fake_google):
     assert location.netloc == "accounts.google.com"
     query = parse_qs(location.query)
     assert query["code_challenge_method"] == ["S256"]
+    assert query["scope"] == ["openid email profile"]
+    assert query["access_type"] == ["online"]
     assert query["state"][0]
     assert SESSION_COOKIE_NAME in resp.cookies
 
 
 async def test_full_sign_in_flow(anon_client, fake_google):
-    seen: list[httpx.Request] = []
-    fake_google["handler"] = token_endpoint(requests=seen)
     state = await _start_login(anon_client, "/anglers")
 
     resp = await anon_client.get(
@@ -59,7 +40,7 @@ async def test_full_sign_in_flow(anon_client, fake_google):
 
     assert resp.status_code == 302
     assert resp.headers["location"] == "/anglers"
-    assert parse_qs(seen[0].content.decode())["code"] == ["auth-code"]
+    assert form(fake_google.calls(TOKEN_URL)[0])["code"] == "auth-code"
 
     me = await anon_client.get("/api/auth/me")
     assert me.status_code == 200
@@ -124,7 +105,7 @@ async def test_user_cancel_redirects_home(anon_client, fake_google):
 
 
 async def test_google_rejects_code(anon_client, fake_google):
-    fake_google["handler"] = token_endpoint(status_code=400)
+    fake_google.exchange_status = 400
     state = await _start_login(anon_client)
 
     resp = await anon_client.get(
@@ -135,7 +116,7 @@ async def test_google_rejects_code(anon_client, fake_google):
 
 
 async def test_wrong_audience_rejected(anon_client, fake_google):
-    fake_google["handler"] = token_endpoint(id_token=make_id_token(aud="other-app"))
+    fake_google.id_token = make_id_token(aud="other-app")
     state = await _start_login(anon_client)
 
     resp = await anon_client.get(
@@ -178,3 +159,12 @@ async def test_logout(anon_client, fake_google):
 
     assert resp.status_code == 204
     assert (await anon_client.get("/api/auth/me")).status_code == 401
+
+
+async def test_missing_email_rejected_for_sign_in(anon_client, fake_google):
+    fake_google.id_token = make_id_token(email=None)
+    state = await _start_login(anon_client)
+    resp = await anon_client.get(
+        "/api/auth/google/callback", params={"code": "c", "state": state}
+    )
+    assert resp.headers["location"] == "/?auth_error=failed"

@@ -321,7 +321,9 @@ Built in `FishingReels/apps/frontend/` (all with colocated Vitest tests). Scope 
 
 **Tokens & theme:** `src/index.css` (see §3 banner).
 
-**Primitives** (`src/components/ui/`): `button.tsx` (variants `default`=ink / `cta`=flame / `ghost` / `outline` / `destructive`), `card.tsx` (ink border + hard shadow), `badge-live.tsx`, `icon.tsx`, `chip.tsx`.
+**Primitives** (`src/components/ui/`): `button.tsx` (variants `default`=ink / `cta`=flame / `ghost` / `outline` / `destructive`), `card.tsx` (ink border + hard shadow), `badge-live.tsx`, `icon.tsx`, `chip.tsx`, `dropdown-menu.tsx` (shadcn; the header's avatar menu), `notice.tsx` (inline status message: paper, ink stroke, hard shadow, colored leading rule — seafoam `info` / moss `success` / danger `error`).
+
+**Settings** (`src/components/settings/`, `src/pages/settings.tsx`): `youtube-card.tsx` — connection state, live-streaming status pill (moss = enabled; ink outline = not enabled; faded = unknown), inline disconnect confirmation. Uses a neutral `MonitorPlay` glyph, not YouTube red (Lucide v1 has no brand icons, and the palette forbids it).
 
 **Layout chrome** (`src/components/layout/`): `container.tsx` (`Wrap` + `EdgeGutter`), `stripe.tsx`, `header.tsx` (+ mobile drawer), `footer.tsx`, `site-layout.tsx`.
 

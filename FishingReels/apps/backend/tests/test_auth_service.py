@@ -10,7 +10,7 @@ from app.models.user import AnglerUser, User
 from app.repositories.angler import AnglerRepository
 from app.repositories.user import UserRepository
 from app.services.auth_service import AdminActionError, AuthService, safe_next_path
-from app.services.google_oauth import GoogleIdentity
+from app.integrations.google.oauth import GoogleIdentity
 
 
 def _identity(**overrides) -> GoogleIdentity:

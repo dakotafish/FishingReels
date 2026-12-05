@@ -62,4 +62,22 @@ describe("AppRoutes", () => {
       await screen.findByRole("heading", { name: "Jordan Wheeler" }),
     ).toBeInTheDocument()
   })
+
+  it("renders the settings page at /settings", () => {
+    render(
+      <MemoryRouter initialEntries={["/settings"]}>
+        <AppRoutes />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole("heading", { name: "Settings" })).toBeInTheDocument()
+  })
+
+  it("shows an OAuth callback error from the URL", () => {
+    render(
+      <MemoryRouter initialEntries={["/?auth_error=cancelled"]}>
+        <AppRoutes />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole("alert")).toHaveTextContent("Sign-in was cancelled.")
+  })
 })

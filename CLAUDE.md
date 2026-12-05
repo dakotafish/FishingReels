@@ -17,6 +17,7 @@ The files in `Docs/` are the source of truth — **keep them in sync as you make
 - [`Docs/dev-guide.md`](Docs/dev-guide.md) — day-to-day recipes (adding deps, migrations, debugging, gotchas). Update when a workflow or command changes.
 - [`Docs/tech-stack.md`](Docs/tech-stack.md) — every tool choice and *why*. Update when a tool or version choice changes.
 - [`Docs/Project-structure-design.md`](Docs/Project-structure-design.md) — directory layout and how Compose ties services together. Update when the structure or service topology changes.
+- [`Docs/google-cloud-project-migration.md`](Docs/google-cloud-project-migration.md) — one-time runbook for moving the Google OAuth setup to another Cloud project (e.g. personal → Castline). Update if the OAuth setup (scopes, redirect URIs, env vars) changes.
 - [`Docs/ER_Diagram.md`](Docs/ER_Diagram.md) — the data model as a Mermaid entity-relationship diagram. **Update it on every schema change** (new or altered models / migrations) so it stays an accurate picture of the database.
 
 Also see [`FishingReels/README.md`](FishingReels/README.md) for spin-up and the full Make table.
@@ -44,7 +45,7 @@ Outside the container:
 
 ## Architecture
 
-**Backend — layered, async.** `app/` splits into `models/` (SQLAlchemy ORM) → `schemas/` (Pydantic wire format) → `services/` (business logic) → `api/routes/` (HTTP). Each layer depends only on those below it; routes stay thin and services are testable without HTTP. Everything is `async def`: `core/db.py` exposes an `AsyncSession` factory driven by `DATABASE_URL` (required — `asyncpg`/Postgres in every environment, including dev and tests). Routers mount under `/api` (`app.include_router(..., prefix="/api")`). Auth is Google sign-in with a signed session cookie; gate routes with the `CurrentUser` / `AdminUser` / `ManagedAngler` dependencies from `app/api/deps.py` (see `Docs/Project-structure-design.md`).
+**Backend — layered, async.** `app/` splits into `models/` (SQLAlchemy ORM) → `schemas/` (Pydantic wire format) → `services/` (business logic) → `api/routes/` (HTTP). Each layer depends only on those below it; routes stay thin and services are testable without HTTP. Everything is `async def`: `core/db.py` exposes an `AsyncSession` factory driven by `DATABASE_URL` (required — `asyncpg`/Postgres in every environment, including dev and tests). Routers mount under `/api` (`app.include_router(..., prefix="/api")`). Auth is Google sign-in with a signed session cookie; gate routes with the `CurrentUser` / `AdminUser` / `ManagedAngler` dependencies from `app/api/deps.py` (see `Docs/Project-structure-design.md`). All outbound third-party HTTP (Google OAuth, YouTube Data API) lives in `app/integrations/` behind typed results and errors; YouTube tokens are read and written only by `GoogleTokenProvider`.
 
 **Frontend — types flow from the backend.** `apps/frontend/src/api/types.ts` is **auto-generated** from FastAPI's `/openapi.json` via `make gen-api` — never hand-edit it; regenerate after any backend schema change. There is no shared types package and no monorepo tooling. Styling is Tailwind v4 (CSS-first config in `src/index.css`, no `tailwind.config.ts`) with shadcn/ui primitives in `src/components/ui/` (`npx shadcn@latest add <name>`); compose classes with `cn()` from `src/lib/utils.ts`.
 

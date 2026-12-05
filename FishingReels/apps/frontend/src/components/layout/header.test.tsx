@@ -134,5 +134,20 @@ describe("Header", () => {
       expect(onSignOut).toHaveBeenCalled()
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     })
+  
+    it("offers Settings in the avatar menu and the drawer", async () => {
+      const user = userEvent.setup()
+      const onSettings = vi.fn()
+      render(<Header account={account} onSettings={onSettings} onSignOut={vi.fn()} />)
+
+      await user.click(screen.getByRole("button", { name: "Account menu" }))
+      await user.click(await screen.findByRole("menuitem", { name: "Settings" }))
+      expect(onSettings).toHaveBeenCalledTimes(1)
+
+      fireEvent.click(screen.getByRole("button", { name: "Open menu" }))
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Settings" }))
+      expect(onSettings).toHaveBeenCalledTimes(2)
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    })
   })
 })
