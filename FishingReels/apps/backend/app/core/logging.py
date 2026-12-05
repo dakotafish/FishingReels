@@ -3,15 +3,18 @@
 import logging
 import re
 
-# Matches the webhook secret when passed as a query param. The MediaMTX auth
-# callback (MTX_AUTHHTTPADDRESS) can't send custom headers, so it carries the
-# secret in the URL — without this filter it would land in every access-log
-# line for that endpoint.
-_SECRET_QUERY_RE = re.compile(r"(secret=)[^&\s\"']+")
+# Matches sensitive query-param values:
+# - ``secret``: the MediaMTX auth callback (MTX_AUTHHTTPADDRESS) can't send
+#   custom headers, so it carries the webhook secret in the URL.
+# - ``code`` / ``state``: the Google OAuth callback carries the authorization
+#   code and CSRF state in the URL.
+# Without this filter they'd land in every access-log line for those endpoints.
+# The lookbehind keeps e.g. ``postcode=`` / ``mystate=`` untouched.
+_SECRET_QUERY_RE = re.compile(r"((?<![A-Za-z0-9_])(?:secret|code|state)=)[^&\s\"']+")
 
 
 class RedactSecretQueryFilter(logging.Filter):
-    """Scrubs ``?secret=...`` values from access-log lines."""
+    """Scrubs ``secret=`` / ``code=`` / ``state=`` values from access-log lines."""
 
     def filter(self, record: logging.LogRecord) -> bool:
         if record.args:

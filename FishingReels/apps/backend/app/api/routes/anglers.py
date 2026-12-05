@@ -3,7 +3,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 
-from app.api.deps import get_angler_service
+from app.api.deps import AdminUser, CurrentUser, ManagedAngler, get_angler_service
+from app.models.enums import UserType
 from app.schemas.angler import AnglerCreate, AnglerRead, AnglerUpdate
 from app.services.angler_service import AnglerService
 
@@ -14,7 +15,9 @@ router = APIRouter(prefix="/anglers", tags=["anglers"])
 async def create_angler(
     payload: AnglerCreate,
     service: Annotated[AnglerService, Depends(get_angler_service)],
+    _: AdminUser,
 ):
+    """Admin only — anglers normally get a profile on first sign-in."""
     try:
         return await service.create(payload)
     except IntegrityError:
@@ -49,7 +52,14 @@ async def update_angler(
     slug: str,
     payload: AnglerUpdate,
     service: Annotated[AnglerService, Depends(get_angler_service)],
+    user: CurrentUser,
+    _: ManagedAngler,
 ):
+    # Owners edit their profile; lifecycle status is an admin decision.
+    if "status" in payload.model_fields_set and user.user_type != UserType.admin:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, detail="Only admins can change status"
+        )
     angler = await service.update(slug, payload)
     if angler is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="Angler not found")

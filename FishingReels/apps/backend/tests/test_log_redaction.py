@@ -32,3 +32,22 @@ def test_other_paths_untouched():
 
     RedactSecretQueryFilter().filter(record)
     assert "/api/streams?status=live" in record.getMessage()
+
+
+def test_oauth_callback_code_and_state_are_redacted():
+    record = _access_record(
+        "/api/auth/google/callback?state=csrf-state-value&code=4/auth-code-value"
+    )
+
+    RedactSecretQueryFilter().filter(record)
+    message = record.getMessage()
+    assert "auth-code-value" not in message
+    assert "csrf-state-value" not in message
+    assert "state=[redacted]&code=[redacted]" in message
+
+
+def test_lookalike_params_untouched():
+    record = _access_record("/api/x?postcode=12345&homestate=FL")
+
+    RedactSecretQueryFilter().filter(record)
+    assert "postcode=12345&homestate=FL" in record.getMessage()

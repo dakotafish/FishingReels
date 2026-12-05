@@ -3,10 +3,17 @@
 # alembic/env.py reads it.
 
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
-from app.models.enums import AnglerStatus, StreamKeyStatus, StreamKeyType, StreamStatus
+from app.models.enums import (
+    AnglerStatus,
+    StreamKeyStatus,
+    StreamKeyType,
+    StreamStatus,
+    UserType,
+)
 from app.models.angler import Angler
 from app.models.stream import AnglerStream, Stream
 from app.models.stream_key import AnglerStreamKey, StreamKey
+from app.models.user import AnglerUser, User
 
 __all__ = [
     "Base",
@@ -21,4 +28,7 @@ __all__ = [
     "AnglerStreamKey",
     "Stream",
     "AnglerStream",
+    "UserType",
+    "User",
+    "AnglerUser",
 ]

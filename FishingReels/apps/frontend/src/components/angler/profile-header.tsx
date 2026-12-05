@@ -31,7 +31,12 @@ function ProfileHeader({ angler }: { angler: Angler }) {
             fontSize={44}
             className="rounded-[18px] border-[3px] border-cl-ink"
           />
-          <div className="pb-2.5">
+          {/* Lift the name/town off the avatar's baseline so they sit over the
+              darkened cover rather than dropping past its bottom edge onto the
+              cream page, where the cream name would vanish. The offset equals how
+              far the avatar overhangs the cover: square(168) − pull(120) = 48px
+              (mobile: 168 − 80 = 88px). */}
+          <div className="mb-[48px] pb-2.5 max-[640px]:mb-[88px]">
             <h1 className="m-0 font-display text-[clamp(40px,5vw,72px)] leading-[0.95] font-extrabold tracking-[-0.01em] text-cl-paper max-[640px]:text-[30px]">
               {angler.display_name}
             </h1>
