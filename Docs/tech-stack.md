@@ -41,6 +41,11 @@ Type-safe settings loaded from `.env` / environment variables, validated at star
 **Trade-off:** a signed cookie can't be revoked server-side. Logout clears it, but a copied cookie stays valid until it expires (14 days) unless the user row is deleted or `SESSION_SECRET_KEY` is rotated (which logs everyone out).
 **Alternative considered:** `authlib`. Revisit it if tokens ever arrive via the browser (needs JWKS verification).
 
+### YouTube connection — httpx + cryptography (Fernet)
+**Choice:** the YouTube grant and the YouTube Data API v3 calls also use plain **`httpx`** (same reasons as sign-in: Google's SDKs are synchronous, and we need a handful of REST calls). Stored OAuth tokens are encrypted with **`cryptography`**'s `MultiFernet`, keyed by `TOKEN_ENCRYPTION_KEY` (comma-separated; the first key encrypts, all decrypt).
+**Why:** a refresh token is a long-lived credential for someone else's YouTube channel; Fernet is authenticated symmetric encryption with a one-line API, and `MultiFernet` makes key rotation a config change (prepend the new key, keep the old one until stored ciphertext has been re-encrypted — a one-off job with `MultiFernet.rotate`, to write when first needed).
+**Scope:** `youtube.force-ssl` alone — it covers `channels.list` and every `liveBroadcasts` / `liveStreams` call simulcast will need, so streaming won't require re-consent. It's a *sensitive* (not restricted) scope: Google verification needs a privacy policy and demo video, but no security assessment.
+
 ### pytest + pytest-asyncio + httpx — testing
 `asyncio_mode = "auto"` removes per-test `@pytest.mark.asyncio` boilerplate. Tests drive FastAPI via `httpx.AsyncClient` + `ASGITransport` — no real server needed. Outbound Google calls are faked by overriding the `get_http_client` dependency with an `httpx.MockTransport`-backed client.
 

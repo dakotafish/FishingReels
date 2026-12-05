@@ -5,6 +5,7 @@ import {
   LogOut,
   Menu,
   Radio,
+  Settings,
   UserRound,
   Users,
   X,
@@ -59,6 +60,8 @@ type HeaderProps = {
   signInHref?: string
   /** Opens the user's own angler profile; omitted if they don't have one. */
   onProfile?: () => void
+  /** Opens account settings. */
+  onSettings?: () => void
   onSignOut?: () => void
 }
 
@@ -165,10 +168,12 @@ function DrawerAction({
 function AccountMenu({
   account,
   onProfile,
+  onSettings,
   onSignOut,
 }: {
   account: HeaderAccount
   onProfile?: () => void
+  onSettings?: () => void
   onSignOut?: () => void
 }) {
   return (
@@ -197,6 +202,12 @@ function AccountMenu({
             My profile
           </DropdownMenuItem>
         )}
+        {onSettings && (
+          <DropdownMenuItem onSelect={onSettings}>
+            <Icon icon={Settings} size={16} />
+            Settings
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={onSignOut}>
           <Icon icon={LogOut} size={16} />
           Sign out
@@ -213,6 +224,7 @@ function Header({
   account,
   signInHref,
   onProfile,
+  onSettings,
   onSignOut,
 }: HeaderProps) {
   const [menuOpen, setMenuOpen] = React.useState(false)
@@ -260,7 +272,12 @@ function Header({
             </>
           )}
           {account ? (
-            <AccountMenu account={account} onProfile={onProfile} onSignOut={onSignOut} />
+            <AccountMenu
+              account={account}
+              onProfile={onProfile}
+              onSettings={onSettings}
+              onSignOut={onSignOut}
+            />
           ) : (
             signInHref && (
               <a href={signInHref} className={cn(NAV_TEXT, "text-cl-near-black hover:text-cl-flame")}>
@@ -346,6 +363,16 @@ function Header({
                       onClick={() => {
                         setMenuOpen(false)
                         onProfile()
+                      }}
+                    />
+                  )}
+                  {onSettings && (
+                    <DrawerAction
+                      icon={Settings}
+                      label="Settings"
+                      onClick={() => {
+                        setMenuOpen(false)
+                        onSettings()
                       }}
                     />
                   )}

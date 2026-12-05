@@ -161,6 +161,7 @@ apps/backend/
 │   ├── main.py                 # FastAPI app, mounts routers
 │   ├── core/
 │   │   ├── config.py           # pydantic-settings, reads env
+│   │   ├── crypto.py           # TokenCipher (Fernet) for OAuth tokens at rest
 │   │   ├── db.py               # async engine, session factory
 │   │   └── logging.py          # access-log redaction (secret/code/state)
 │   ├── cli.py                  # admin commands (make-admin, link-angler)
@@ -168,7 +169,10 @@ apps/backend/
 │   ├── schemas/                # Pydantic request/response models
 │   ├── api/
 │   │   ├── deps.py             # db session, current user, ownership deps
+│   │   ├── oauth_state.py      # pending OAuth state + PKCE verifier in the session
 │   │   └── routes/             # one file per resource (anglers, streams, events, ...)
+│   ├── integrations/           # adapters for external systems (all outbound HTTP)
+│   │   └── google/             # oauth.py, grants.py, youtube.py, errors.py
 │   ├── repositories/           # query-only data access (never commit)
 │   └── services/               # business logic + unit of work, kept out of routes
 └── tests/
@@ -176,9 +180,11 @@ apps/backend/
     └── ...
 ```
 
-**Layered split:** `models/` (DB) → `schemas/` (wire format) → `services/` (logic) → `routes/` (HTTP). Each layer depends only on the ones below it. Routes stay thin; services are testable without spinning up HTTP.
+**Layered split:** `models/` (DB) → `schemas/` (wire format) → `services/` (logic) → `routes/` (HTTP). Each layer depends only on the ones below it. Routes stay thin; services are testable without spinning up HTTP. `integrations/` sits beside them as adapters to third parties: it depends on nothing else in the app, and services see typed results and errors from it, never URLs or status codes.
 
-**Auth:** Google sign-in (OAuth 2.0 authorization code + PKCE) with a signed session cookie (Starlette `SessionMiddleware`, cookie `castline_session`). The cookie holds only the user id plus short-lived OAuth state; the browser never handles a token. `services/google_oauth.py` is the only code that talks to Google. `api/deps.py` exposes `CurrentUser` (401 if anonymous), `AdminUser` (403 unless `user_type=admin`) and `ManagedAngler` (the `{slug}` angler, 403 unless owner or admin). Public `GET`s stay anonymous; mutating angler and stream-key routes require ownership. First sign-in auto-creates the user's `Angler` profile and `AnglerUser` claim; claiming an *existing* profile is admin-only (`app/cli.py`). The redirect URI is built from `PUBLIC_BASE_URL` (the edge origin), not from the request, because the backend sits behind the Vite/nginx proxy.
+**Auth:** Google sign-in (OAuth 2.0 authorization code + PKCE) with a signed session cookie (Starlette `SessionMiddleware`, cookie `castline_session`). The cookie holds only the user id plus short-lived OAuth state; the browser never handles a token. `integrations/google/` is the only code that talks to Google: one `GoogleOAuthClient` serves every grant, each described by a `GrantSpec` in `grants.py`. `api/deps.py` exposes `CurrentUser` (401 if anonymous), `AdminUser` (403 unless `user_type=admin`) and `ManagedAngler` (the `{slug}` angler, 403 unless owner or admin). Public `GET`s stay anonymous; mutating angler and stream-key routes require ownership. First sign-in auto-creates the user's `Angler` profile and `AnglerUser` claim; claiming an *existing* profile is admin-only (`app/cli.py`). The redirect URI is built from `PUBLIC_BASE_URL` (the edge origin), not from the request, because the backend sits behind the Vite/nginx proxy.
+
+**YouTube connection:** a second, separate grant on the same OAuth client (`youtube.force-ssl`, offline, `prompt=consent`) under `/api/integrations/youtube` — `connect`/`callback` (browser navigations), `GET` status, `POST /live-check`, `DELETE` (disconnect). Sign-in stays on non-sensitive scopes so it never needs Google's verification review. Each flow keeps its pending state under its own session key, `oauth:<purpose>` (`api/oauth_state.py`), and the connect callback never clears the session. Results come back to `/settings?youtube=connected` or `?youtube_error=<code>` (codes: `services/youtube_errors.py`); the frontend's `useUrlNotice` (mounted in `SiteLayout`) turns these and sign-in's `?auth_error=` into a `Notice`. Tokens are Fernet-encrypted at rest. `YouTubeIntegrationService` owns connect/disconnect/live-check; `GoogleTokenProvider` is the only code that reads or writes the token columns: `get_valid_access_token(link)` refreshes lazily (under a row lock) and is the one entry point streaming code should use. A refresh that Google rejects (`invalid_grant`), or tokens that no longer decrypt, mark the link revoked and commit before raising. Disconnect revokes at Google, which drops *every* scope the user granted the Cloud project (sign-in's included); our session cookie doesn't depend on Google tokens, so the user stays signed in.
 
 **Async:** with `asyncpg` against Postgres in every environment (dev, tests, prod), `core/db.py` exposes an `AsyncSession` factory; `services/` and `routes/` are `async def`.
 
@@ -199,20 +205,24 @@ apps/frontend/
     ├── App.tsx                 # mounts <BrowserRouter>
     ├── app-routes.tsx          # route tree (kept apart from the router so tests can use MemoryRouter)
     ├── index.css               # Tailwind v4 + Castline design tokens (the @theme / :root blocks)
-    ├── pages/                  # one component per route (home, anglers, angler-profile)
+    ├── pages/                  # one component per route (home, anglers, angler-profile, streams, stream-watch, settings)
     ├── components/
-    │   ├── ui/                 # shadcn-style primitives (button, card, badge-live, icon, chip)
+    │   ├── ui/                 # shadcn-style primitives (button, card, badge-live, icon, chip, dropdown-menu, notice)
     │   ├── layout/             # chrome (header + drawer, footer, stripe, container, site-layout)
+    │   ├── auth/               # auth-provider (loads /api/auth/me into AuthContext)
+    │   ├── settings/           # youtube-card
     │   ├── sections/           # home bands (hero, section-band, feature-split)
     │   ├── angler/             # roster + profile (avatar, card, row, view-toggle, profile-header)
     │   └── stream/             # video player + recent-cast tile (stream-player, recent-cast-card)
-    ├── hooks/                  # data hooks (use-anglers, use-angler, use-streams, use-stream, use-angler-streams, use-live-now)
+    ├── hooks/                  # data hooks (use-anglers, use-angler, use-streams, use-stream, use-angler-streams, use-live-now,
+    │                           #   use-youtube-integration) + use-auth, use-url-notice (OAuth callback results → Notice)
     ├── lib/
     │   ├── utils.ts            # cn() helper
     │   ├── avatar.ts           # deterministic avatar trio + initials
-    │   └── angler.ts           # small angler helpers
+    │   ├── angler.ts           # small angler helpers
+    │   └── oauth-messages.ts   # copy for ?auth_error= / ?youtube_error= codes
     ├── api/
-    │   ├── client.ts           # fetch wrapper + exported API types
+    │   ├── client.ts           # fetchApi / sendApi (+ ApiError) and exported API types
     │   └── types.ts            # AUTO-GENERATED from /openapi.json (do not edit)
     ├── assets/brand/           # logo, racing stripe, dot texture, emblem, feature photo
     └── test/                   # Vitest setup + shared fixtures

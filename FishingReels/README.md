@@ -19,7 +19,7 @@ make up
 make migrate
 ```
 
-The placeholder values in `.env` are enough to boot the stack. **Sign in with Google** additionally needs a real OAuth client in `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`; see [Google sign-in (local setup)](../Docs/dev-guide.md#google-sign-in-local-setup). To make yourself an admin after your first sign-in: `docker compose exec backend python -m app.cli make-admin <email>`.
+The placeholder values in `.env` are enough to boot the stack. **Sign in with Google** additionally needs a real OAuth client in `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`; see [Google sign-in (local setup)](../Docs/dev-guide.md#google-sign-in-local-setup). **Connect YouTube** (Settings, in the avatar menu) needs more Google Cloud setup in the same project: enable the YouTube Data API, add a second redirect URI and the YouTube scope, and add yourself as a test user. See [Connecting YouTube](../Docs/dev-guide.md#connecting-youtube-local-setup). To make yourself an admin after your first sign-in: `docker compose exec backend python -m app.cli make-admin <email>`.
 
 Then:
 

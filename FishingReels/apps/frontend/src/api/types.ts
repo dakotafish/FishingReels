@@ -183,6 +183,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/integrations/youtube": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Integration */
+        get: operations["get_integration_api_integrations_youtube_get"];
+        put?: never;
+        post?: never;
+        /** Disconnect */
+        delete: operations["disconnect_api_integrations_youtube_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/youtube/live-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Live */
+        post: operations["check_live_api_integrations_youtube_live_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -423,6 +458,30 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** YouTubeChannelRead */
+        YouTubeChannelRead: {
+            /** Youtube Channel Id */
+            youtube_channel_id: string;
+            /** Title */
+            title: string;
+            /** Thumbnail Url */
+            thumbnail_url: string | null;
+            /** Live Enabled */
+            live_enabled: boolean | null;
+            /** Live Checked At */
+            live_checked_at: string | null;
+        };
+        /** YouTubeIntegrationRead */
+        YouTubeIntegrationRead: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "not_connected" | "connected" | "revoked";
+            /** Google Email */
+            google_email: string | null;
+            channel: components["schemas"]["YouTubeChannelRead"] | null;
         };
     };
     responses: never;
@@ -784,6 +843,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_integration_api_integrations_youtube_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTubeIntegrationRead"];
+                };
+            };
+        };
+    };
+    disconnect_api_integrations_youtube_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    check_live_api_integrations_youtube_live_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YouTubeIntegrationRead"];
                 };
             };
         };

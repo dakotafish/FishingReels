@@ -1,5 +1,6 @@
 import uuid
 from collections.abc import AsyncIterator
+from functools import lru_cache
 from typing import Annotated
 
 import httpx
@@ -7,19 +8,25 @@ from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.crypto import TokenCipher
 from app.core.db import get_session
+from app.integrations.google.grants import youtube_grant
+from app.integrations.google.oauth import GoogleOAuthClient
+from app.integrations.google.youtube import YouTubeApiClient
 from app.models.angler import Angler
 from app.models.enums import UserType
 from app.models.user import User
 from app.repositories.angler import AnglerRepository
+from app.repositories.google_account import GoogleAccountLinkRepository
 from app.repositories.stream import StreamRepository
 from app.repositories.stream_key import StreamKeyRepository
 from app.repositories.user import UserRepository
 from app.services.angler_service import AnglerService
 from app.services.auth_service import AuthService
-from app.services.google_oauth import GoogleOAuthClient
+from app.services.google_token_provider import GoogleTokenProvider
 from app.services.stream_key_service import StreamKeyService
 from app.services.stream_service import StreamService
+from app.services.youtube_integration_service import YouTubeIntegrationService
 
 get_db = get_session
 
@@ -94,7 +101,54 @@ def get_google_oauth_client(
         http,
         client_id=settings.google_client_id,
         client_secret=settings.google_client_secret,
-        redirect_uri=settings.google_redirect_uri,
+    )
+
+
+# --- Google / YouTube integration ---------------------------------------------
+
+
+@lru_cache
+def get_token_cipher() -> TokenCipher:
+    return TokenCipher(settings.token_encryption_keys)
+
+
+def get_youtube_api_client(
+    http: Annotated[httpx.AsyncClient, Depends(get_http_client)],
+) -> YouTubeApiClient:
+    return YouTubeApiClient(http)
+
+
+def get_google_account_link_repository(
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> GoogleAccountLinkRepository:
+    return GoogleAccountLinkRepository(db)
+
+
+def get_google_token_provider(
+    repo: Annotated[GoogleAccountLinkRepository, Depends(get_google_account_link_repository)],
+    oauth: Annotated[GoogleOAuthClient, Depends(get_google_oauth_client)],
+    cipher: Annotated[TokenCipher, Depends(get_token_cipher)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> GoogleTokenProvider:
+    return GoogleTokenProvider(repo=repo, oauth=oauth, cipher=cipher, db=db)
+
+
+def get_youtube_integration_service(
+    repo: Annotated[GoogleAccountLinkRepository, Depends(get_google_account_link_repository)],
+    user_repo: Annotated[UserRepository, Depends(get_user_repository)],
+    oauth: Annotated[GoogleOAuthClient, Depends(get_google_oauth_client)],
+    youtube: Annotated[YouTubeApiClient, Depends(get_youtube_api_client)],
+    tokens: Annotated[GoogleTokenProvider, Depends(get_google_token_provider)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> YouTubeIntegrationService:
+    return YouTubeIntegrationService(
+        repo=repo,
+        user_repo=user_repo,
+        oauth=oauth,
+        youtube=youtube,
+        tokens=tokens,
+        grant=youtube_grant(settings.youtube_redirect_uri),
+        db=db,
     )
 
 
@@ -126,6 +180,7 @@ async def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+OptionalUser = Annotated[User | None, Depends(get_current_user_optional)]
 
 
 async def require_admin(user: CurrentUser) -> User:
@@ -154,3 +209,6 @@ async def get_managed_angler(
 
 
 ManagedAngler = Annotated[Angler, Depends(get_managed_angler)]
+
+
+YouTubeService = Annotated[YouTubeIntegrationService, Depends(get_youtube_integration_service)]

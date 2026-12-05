@@ -2,6 +2,9 @@ import { Outlet, useLocation, useNavigate } from "react-router"
 
 import { signInHref, useAuth } from "@/hooks/use-auth"
 import { useLiveNow } from "@/hooks/use-live-now"
+import { useUrlNotice } from "@/hooks/use-url-notice"
+import { Notice } from "@/components/ui/notice"
+import { Wrap } from "./container"
 import { Header, type HeaderAccount } from "./header"
 import { Footer } from "./footer"
 
@@ -19,6 +22,7 @@ function SiteLayout() {
   const live = useLiveNow()
   const { pathname, search } = useLocation()
   const { me, loading, signOut } = useAuth()
+  const { notice, dismiss } = useUrlNotice()
   const active =
     pathname === "/"
       ? "home"
@@ -50,9 +54,18 @@ function SiteLayout() {
         // Hidden while loading so a signed-in user never sees "Sign in" flash.
         signInHref={loading ? undefined : signInHref(pathname + search)}
         onProfile={anglerSlug ? () => navigate(`/anglers/${anglerSlug}`) : undefined}
+        onSettings={() => navigate("/settings")}
         onSignOut={signOut}
       />
       <main className="flex-1">
+        {/* OAuth callback results (?auth_error=, ?youtube_error=, …). */}
+        {notice && (
+          <Wrap className="py-4">
+            <Notice variant={notice.variant} onDismiss={dismiss}>
+              {notice.message}
+            </Notice>
+          </Wrap>
+        )}
         <Outlet />
       </main>
       <Footer onNav={onNav} />

@@ -5,6 +5,7 @@
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 from app.models.enums import (
     AnglerStatus,
+    GoogleAccountStatus,
     StreamKeyStatus,
     StreamKeyType,
     StreamStatus,
@@ -14,6 +15,7 @@ from app.models.angler import Angler
 from app.models.stream import AnglerStream, Stream
 from app.models.stream_key import AnglerStreamKey, StreamKey
 from app.models.user import AnglerUser, User
+from app.models.google_account import GoogleAccountLink, YouTubeChannel
 
 __all__ = [
     "Base",
@@ -31,4 +33,7 @@ __all__ = [
     "UserType",
     "User",
     "AnglerUser",
+    "GoogleAccountStatus",
+    "GoogleAccountLink",
+    "YouTubeChannel",
 ]

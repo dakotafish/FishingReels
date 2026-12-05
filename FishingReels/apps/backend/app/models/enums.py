@@ -55,3 +55,15 @@ class UserType(str, enum.Enum):
     angler = "angler"
     tourney = "tourney"
     admin = "admin"
+
+
+class GoogleAccountStatus(str, enum.Enum):
+    """Whether a user's YouTube grant still works.
+
+    ``revoked`` covers both a user-initiated disconnect and Google rejecting
+    the refresh token (``invalid_grant``); either way only a fresh consent
+    restores it. Stored as a native Postgres enum type ``google_account_status``.
+    """
+
+    active = "active"
+    revoked = "revoked"

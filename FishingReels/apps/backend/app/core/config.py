@@ -1,3 +1,5 @@
+from cryptography.fernet import Fernet
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Name of the signed session cookie (SessionMiddleware in app/main.py; tests
@@ -27,10 +29,29 @@ class Settings(BaseSettings):
     # Secure-only cookie. Defaults on; dev (plain-http localhost) and tests opt out.
     session_https_only: bool = True
     session_max_age_seconds: int = 14 * 24 * 3600
+    # Fernet key(s) encrypting stored OAuth tokens. Comma-separated: the first
+    # encrypts, all decrypt, so rotation is "prepend a new key". Required.
+    token_encryption_key: str
+
+    @field_validator("token_encryption_key")
+    @classmethod
+    def _valid_fernet_keys(cls, value: str) -> str:
+        # Fail at startup on a malformed key, not on the first connect.
+        for key in value.split(","):
+            Fernet(key.strip())
+        return value
+
+    @property
+    def token_encryption_keys(self) -> list[str]:
+        return [key.strip() for key in self.token_encryption_key.split(",")]
 
     @property
     def google_redirect_uri(self) -> str:
         return f"{self.public_base_url.rstrip('/')}/api/auth/google/callback"
+
+    @property
+    def youtube_redirect_uri(self) -> str:
+        return f"{self.public_base_url.rstrip('/')}/api/integrations/youtube/callback"
 
 
 settings = Settings()

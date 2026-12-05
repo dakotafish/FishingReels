@@ -1,7 +1,15 @@
 from fastapi import FastAPI
 from starlette.middleware.sessions import SessionMiddleware
 
-from app.api.routes import anglers, auth, health, mediamtx_hooks, stream_keys, streams
+from app.api.routes import (
+    anglers,
+    auth,
+    health,
+    integrations_youtube,
+    mediamtx_hooks,
+    stream_keys,
+    streams,
+)
 from app.core.config import SESSION_COOKIE_NAME, settings
 from app.core.logging import install_log_redaction
 
@@ -33,3 +41,4 @@ app.include_router(anglers.router, prefix="/api")
 app.include_router(stream_keys.router, prefix="/api")
 app.include_router(streams.router, prefix="/api")
 app.include_router(mediamtx_hooks.router, prefix="/api")
+app.include_router(integrations_youtube.router, prefix="/api")

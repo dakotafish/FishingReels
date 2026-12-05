@@ -7,22 +7,25 @@ callback redirect home with ``?auth_error=`` rather than stranding the user on
 a JSON error page mid-flow.
 """
 
-import secrets
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response, status
 from fastapi.responses import RedirectResponse
 
 from app.api.deps import CurrentUser, get_auth_service, get_google_oauth_client
+from app.api.oauth_state import OAuthFlowState
+from app.core.config import settings
+from app.integrations.google.errors import GoogleError
+from app.integrations.google.grants import login_grant
+from app.integrations.google.oauth import GoogleOAuthClient
 from app.schemas.auth import MeRead, UserRead
 from app.services.auth_service import AuthService, safe_next_path
-from app.services.google_oauth import GoogleAuthError, GoogleOAuthClient, new_pkce_pair
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-# Session key for in-flight OAuth state. ``purpose`` lets a later flow (the
-# YouTube connect grant) share the callback machinery without confusing grants.
-_OAUTH_KEY = "oauth"
+
+def _login_flow(request: Request) -> OAuthFlowState:
+    return OAuthFlowState(request.session, purpose="login")
 
 
 def _auth_error(reason: str) -> RedirectResponse:
@@ -35,16 +38,11 @@ async def google_login(
     google: Annotated[GoogleOAuthClient, Depends(get_google_oauth_client)],
     next: str | None = None,
 ) -> RedirectResponse:
-    state = secrets.token_urlsafe(32)
-    verifier, challenge = new_pkce_pair()
-    request.session[_OAUTH_KEY] = {
-        "purpose": "login",
-        "state": state,
-        "verifier": verifier,
-        "next": safe_next_path(next),
-    }
+    state, challenge = _login_flow(request).begin(next=safe_next_path(next))
     return RedirectResponse(
-        google.login_url(state=state, code_challenge=challenge),
+        google.authorize_url(
+            login_grant(settings.google_redirect_uri), state=state, code_challenge=challenge
+        ),
         status.HTTP_307_TEMPORARY_REDIRECT,
     )
 
@@ -58,29 +56,25 @@ async def google_callback(
     state: str | None = None,
     error: str | None = None,
 ) -> RedirectResponse:
-    # Pop first: the state/verifier are single-use whatever happens next.
-    pending = request.session.pop(_OAUTH_KEY, None)
+    # Consume first: the state/verifier are single-use whatever happens next.
+    pending = _login_flow(request).consume(state)
     if error:
         return _auth_error("cancelled")
-    if (
-        not isinstance(pending, dict)
-        or pending.get("purpose") != "login"
-        or not code
-        or not state
-        or not secrets.compare_digest(state, str(pending.get("state", "")))
-    ):
+    if pending is None or not code:
         return _auth_error("invalid_request")
 
+    grant = login_grant(settings.google_redirect_uri)
     try:
-        identity = await google.exchange_code(code, pending["verifier"])
-    except GoogleAuthError:
+        tokens = await google.exchange_code(grant, code, pending.verifier)
+        identity = google.identity_from(tokens, require_email=True)
+    except GoogleError:
         return _auth_error("failed")
 
     user = await auth.sign_in(identity)
     # Fresh session on login (prevents session fixation).
     request.session.clear()
     request.session["user_id"] = str(user.id)
-    return RedirectResponse(safe_next_path(pending.get("next")), status.HTTP_302_FOUND)
+    return RedirectResponse(safe_next_path(pending.extra.get("next")), status.HTTP_302_FOUND)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

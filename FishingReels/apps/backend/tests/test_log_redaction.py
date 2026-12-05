@@ -51,3 +51,10 @@ def test_lookalike_params_untouched():
 
     RedactSecretQueryFilter().filter(record)
     assert "postcode=12345&homestate=FL" in record.getMessage()
+
+
+def test_youtube_callback_code_and_state_redacted():
+    record = _access_record("/api/integrations/youtube/callback?state=abc&code=4/0AX-secret")
+    RedactSecretQueryFilter().filter(record)
+    message = record.getMessage()
+    assert "4/0AX-secret" not in message and "abc" not in message
