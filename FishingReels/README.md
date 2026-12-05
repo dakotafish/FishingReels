@@ -16,7 +16,10 @@ Requires Docker + Docker Compose v2.
 ```bash
 cp .env.example .env
 make up
+make migrate
 ```
+
+The placeholder values in `.env` are enough to boot the stack. **Sign in with Google** additionally needs a real OAuth client in `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`; see [Google sign-in (local setup)](../Docs/dev-guide.md#google-sign-in-local-setup). To make yourself an admin after your first sign-in: `docker compose exec backend python -m app.cli make-admin <email>`.
 
 Then:
 
@@ -77,4 +80,5 @@ The backend authorizes every publish (unknown/revoked keys are rejected at the S
 
 - **Day-to-day recipes** (adding deps, migrations, debugging, gotchas): [`../Docs/dev-guide.md`](../Docs/dev-guide.md)
 - **Tech stack & rationale**: [`../Docs/tech-stack.md`](../Docs/tech-stack.md)
-- **Project structure design**: [`../Docs/2026-05-23-project-structure-design.md`](Project-structure-design.md)
+- **Project structure design** (incl. the auth model): [`../Docs/Project-structure-design.md`](../Docs/Project-structure-design.md)
+- **Data model**: [`../Docs/ER_Diagram.md`](../Docs/ER_Diagram.md)
