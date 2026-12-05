@@ -16,3 +16,6 @@ export type HealthResponse =
 export type Angler = components['schemas']['AnglerRead']
 
 export type Stream = components['schemas']['StreamRead']
+
+// GET /api/auth/me — the signed-in user plus their claimed angler (or null).
+export type Me = components['schemas']['MeRead']

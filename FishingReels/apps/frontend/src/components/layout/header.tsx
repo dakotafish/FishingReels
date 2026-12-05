@@ -1,15 +1,28 @@
 import * as React from "react"
 import {
   Info,
+  LogIn,
+  LogOut,
   Menu,
   Radio,
+  UserRound,
   Users,
   X,
   type LucideIcon,
 } from "lucide-react"
 
+import type { Angler } from "@/api/client"
 import { cn } from "@/lib/utils"
+import { AnglerAvatar } from "@/components/angler/angler-avatar"
 import { BadgeLive } from "@/components/ui/badge-live"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Icon } from "@/components/ui/icon"
 import { EdgeGutter } from "@/components/layout/container"
 import { Stripe } from "@/components/layout/stripe"
@@ -31,12 +44,29 @@ const DRAWER: DrawerItem[] = [
   { key: "about", label: "About", icon: Info },
 ]
 
+/** Who's signed in, as the header shows them (their angler, else their Google profile). */
+type HeaderAccount = Pick<Angler, "id" | "display_name" | "avatar_url">
+
 type HeaderProps = {
   active?: string
   /** Whether any stream is live right now — drives the LIVE / On Air badges. */
   live?: boolean
   onNav?: (key: string) => void
+  /** Signed-in account; shows the avatar menu. */
+  account?: HeaderAccount | null
+  /** Where "Sign in" navigates (a full page load). Omit to hide sign-in, e.g.
+   *  while the session is still loading. */
+  signInHref?: string
+  /** Opens the user's own angler profile; omitted if they don't have one. */
+  onProfile?: () => void
+  onSignOut?: () => void
 }
+
+const NAV_TEXT =
+  "font-label text-[12px] font-extrabold tracking-[0.13em] uppercase transition-colors"
+
+const DRAWER_ITEM =
+  "group flex cursor-pointer items-center gap-[15px] border-t border-cl-seafoam/15 px-2 py-5 text-left font-label text-[17px] font-extrabold tracking-[0.12em] uppercase transition-colors first:border-t-0"
 
 function NavLink({
   item,
@@ -52,7 +82,8 @@ function NavLink({
       type="button"
       onClick={() => onNav(item.key)}
       className={cn(
-        "cursor-pointer font-label text-[12px] font-extrabold tracking-[0.13em] uppercase transition-colors",
+        "cursor-pointer",
+        NAV_TEXT,
         active === item.key ? "text-cl-sky" : "text-cl-near-black hover:text-cl-flame",
       )}
     >
@@ -78,7 +109,7 @@ function DrawerLink({
       type="button"
       onClick={() => onNav(item.key)}
       className={cn(
-        "group flex cursor-pointer items-center gap-[15px] border-t border-cl-seafoam/15 px-2 py-5 text-left font-label text-[17px] font-extrabold tracking-[0.12em] uppercase transition-colors first:border-t-0",
+        DRAWER_ITEM,
         isActive ? "text-cl-sky" : "text-cl-paper hover:text-cl-sky",
       )}
     >
@@ -97,7 +128,93 @@ function DrawerLink({
   )
 }
 
-function Header({ active, live = false, onNav = () => {} }: HeaderProps) {
+// A drawer row that isn't a nav destination: sign in (a real link — it starts
+// a full-page OAuth redirect) or an account action.
+function DrawerAction({
+  icon,
+  label,
+  href,
+  onClick,
+}: {
+  icon: LucideIcon
+  label: string
+  href?: string
+  onClick?: () => void
+}) {
+  const content = (
+    <>
+      <Icon
+        icon={icon}
+        className="text-cl-seafoam transition-colors group-hover:text-cl-sky"
+      />
+      <span>{label}</span>
+    </>
+  )
+  const className = cn(DRAWER_ITEM, "text-cl-paper hover:text-cl-sky")
+  return href ? (
+    <a href={href} className={className}>
+      {content}
+    </a>
+  ) : (
+    <button type="button" onClick={onClick} className={className}>
+      {content}
+    </button>
+  )
+}
+
+function AccountMenu({
+  account,
+  onProfile,
+  onSignOut,
+}: {
+  account: HeaderAccount
+  onProfile?: () => void
+  onSignOut?: () => void
+}) {
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label="Account menu"
+          className="cursor-pointer rounded-[10px] transition-opacity hover:opacity-85"
+        >
+          <AnglerAvatar
+            angler={account}
+            square={40}
+            disc={28}
+            fontSize={12}
+            className="rounded-[10px] border-2 border-cl-ink"
+          />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-44">
+        <DropdownMenuLabel className="truncate">{account.display_name}</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {onProfile && (
+          <DropdownMenuItem onSelect={onProfile}>
+            <Icon icon={UserRound} size={16} />
+            My profile
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onSelect={onSignOut}>
+          <Icon icon={LogOut} size={16} />
+          Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function Header({
+  active,
+  live = false,
+  onNav = () => {},
+  account,
+  signInHref,
+  onProfile,
+  onSignOut,
+}: HeaderProps) {
   const [menuOpen, setMenuOpen] = React.useState(false)
 
   // Lock body scroll while the drawer is open.
@@ -141,6 +258,15 @@ function Header({ active, live = false, onNav = () => {} }: HeaderProps) {
                 LIVE
               </BadgeLive>
             </>
+          )}
+          {account ? (
+            <AccountMenu account={account} onProfile={onProfile} onSignOut={onSignOut} />
+          ) : (
+            signInHref && (
+              <a href={signInHref} className={cn(NAV_TEXT, "text-cl-near-black hover:text-cl-flame")}>
+                Sign in
+              </a>
+            )
           )}
         </nav>
 
@@ -209,6 +335,35 @@ function Header({ active, live = false, onNav = () => {} }: HeaderProps) {
             ))}
           </nav>
 
+          {(account || signInHref) && (
+            <nav aria-label="Account" className="relative mt-4 flex flex-col border-t-[2.5px] border-cl-seafoam/25 px-4 py-1.5">
+              {account ? (
+                <>
+                  {onProfile && (
+                    <DrawerAction
+                      icon={UserRound}
+                      label="My profile"
+                      onClick={() => {
+                        setMenuOpen(false)
+                        onProfile()
+                      }}
+                    />
+                  )}
+                  <DrawerAction
+                    icon={LogOut}
+                    label="Sign out"
+                    onClick={() => {
+                      setMenuOpen(false)
+                      onSignOut?.()
+                    }}
+                  />
+                </>
+              ) : (
+                <DrawerAction icon={LogIn} label="Sign in" href={signInHref} />
+              )}
+            </nav>
+          )}
+
           <div className="relative mt-auto border-t-[2.5px] border-cl-flame pb-[26px]" />
         </div>
       )}
@@ -217,4 +372,4 @@ function Header({ active, live = false, onNav = () => {} }: HeaderProps) {
 }
 
 export { Header }
-export type { HeaderProps }
+export type { HeaderAccount, HeaderProps }

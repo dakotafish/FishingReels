@@ -1,4 +1,4 @@
-import type { Angler, Stream } from "@/api/client"
+import type { Angler, Me, Stream } from "@/api/client"
 
 let seq = 0
 
@@ -37,6 +37,23 @@ export function makeStream(overrides: Partial<Stream> = {}): Stream {
     },
     created_at: "2026-06-01T15:00:00Z",
     updated_at: "2026-06-01T15:00:00Z",
+    ...overrides,
+  }
+}
+
+// Builds a signed-in /api/auth/me payload; pass angler: null for a user who
+// hasn't got a profile.
+export function makeMe(overrides: Partial<Me> = {}): Me {
+  seq += 1
+  return {
+    user: {
+      id: `user-${seq}`,
+      email: `user${seq}@example.com`,
+      display_name: `User ${seq}`,
+      avatar_url: null,
+      user_type: "angler",
+    },
+    angler: makeAngler(),
     ...overrides,
   }
 }

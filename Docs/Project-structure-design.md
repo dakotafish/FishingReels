@@ -161,19 +161,24 @@ apps/backend/
 │   ├── main.py                 # FastAPI app, mounts routers
 │   ├── core/
 │   │   ├── config.py           # pydantic-settings, reads env
-│   │   └── db.py               # async engine, session factory
+│   │   ├── db.py               # async engine, session factory
+│   │   └── logging.py          # access-log redaction (secret/code/state)
+│   ├── cli.py                  # admin commands (make-admin, link-angler)
 │   ├── models/                 # SQLAlchemy ORM models
 │   ├── schemas/                # Pydantic request/response models
 │   ├── api/
-│   │   ├── deps.py             # auth, db session deps
+│   │   ├── deps.py             # db session, current user, ownership deps
 │   │   └── routes/             # one file per resource (anglers, streams, events, ...)
-│   └── services/               # business logic, kept out of routes
+│   ├── repositories/           # query-only data access (never commit)
+│   └── services/               # business logic + unit of work, kept out of routes
 └── tests/
     ├── conftest.py
     └── ...
 ```
 
 **Layered split:** `models/` (DB) → `schemas/` (wire format) → `services/` (logic) → `routes/` (HTTP). Each layer depends only on the ones below it. Routes stay thin; services are testable without spinning up HTTP.
+
+**Auth:** Google sign-in (OAuth 2.0 authorization code + PKCE) with a signed session cookie (Starlette `SessionMiddleware`, cookie `castline_session`). The cookie holds only the user id plus short-lived OAuth state; the browser never handles a token. `services/google_oauth.py` is the only code that talks to Google. `api/deps.py` exposes `CurrentUser` (401 if anonymous), `AdminUser` (403 unless `user_type=admin`) and `ManagedAngler` (the `{slug}` angler, 403 unless owner or admin). Public `GET`s stay anonymous; mutating angler and stream-key routes require ownership. First sign-in auto-creates the user's `Angler` profile and `AnglerUser` claim; claiming an *existing* profile is admin-only (`app/cli.py`). The redirect URI is built from `PUBLIC_BASE_URL` (the edge origin), not from the request, because the backend sits behind the Vite/nginx proxy.
 
 **Async:** with `asyncpg` against Postgres in every environment (dev, tests, prod), `core/db.py` exposes an `AsyncSession` factory; `services/` and `routes/` are `async def`.
 
@@ -244,7 +249,6 @@ Prod compose (`docker-compose.yml` + `docker-compose.prod.yml`) puts nginx in fr
 
 The following are deliberately not specified here and will be designed separately:
 
-- **Auth model.** No decision yet on session vs JWT, identity provider, or how angler-vs-fan roles are represented.
 - **Production deploy topology.** Azure-specific orchestration (App Service vs Container Apps vs AKS), managed Postgres setup, secret management, TLS termination.
 - **Observability.** Logging, metrics, tracing, and the MediaMTX/nginx telemetry stack.
 - **CI/CD.** Build pipelines, image registry, deploy automation.

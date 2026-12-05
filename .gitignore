@@ -3,6 +3,12 @@
 FishingReels Project.md
 Work/
 
+# --- Remote server copies (contain live secrets: SSH host keys, /etc/shadow,
+#     credstore, YouTube stream keys in bash_history). Never commit. ---
+RemoteDigitalOceanServer/
+RemoteDigitalOceanServer_ect/
+RemoteDigitalOceanServer_opt/
+
 # --- Environment / secrets ---
 .env
 .env.local

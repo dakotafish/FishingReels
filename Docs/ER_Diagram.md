@@ -52,6 +52,27 @@ erDiagram
         uuid stream_key_id FK "unique, one angler per key"
     }
 
+    User {
+        uuid id PK
+        timestamptz created_at
+        timestamptz updated_at
+        varchar google_sub UK "255, OIDC subject - the identity key"
+        varchar email "320, display/contact only, not an identity key"
+        bool email_verified "default false"
+        varchar display_name "120, nullable, from Google"
+        varchar avatar_url "2048, nullable, from Google"
+        user_type user_type "default angler"
+        timestamptz last_login_at "nullable"
+    }
+
+    AnglerUser {
+        uuid id PK
+        timestamptz created_at
+        timestamptz updated_at
+        uuid user_id FK "unique, a user claims at most one angler"
+        uuid angler_id FK "unique, an angler is claimed by at most one user"
+    }
+
     Angler ||--o{ AnglerStream : has
     AnglerStream }o--|| Stream : has
 
@@ -102,7 +123,7 @@ erDiagram
     LeagueHighlight ||--|| Highlight : is
     
     User ||--o| AnglerUser : is 
-    AnglerUser ||--|| Angler : is
+    AnglerUser |o--|| Angler : is
     User ||--o{ TourneyStaff : is 
     TourneyStaff }o--|| Tourney : has
 ```
@@ -115,7 +136,7 @@ erDiagram
   - `Stream.status` — `live` | `ended` (native PG enum `stream_status`)
   - `StreamKey.key_type` — `angler` | `tourney` (native PG enum `stream_key_type`)
   - `StreamKey.status` — `active` | `revoked` (native PG enum `stream_key_status`)
-  - `User.user_type` — `angler` | `tourney` | `admin`
+  - `User.user_type` — `angler` | `tourney` | `admin` (native PG enum `user_type`; only `angler` is reachable via sign-in, `admin` is granted with `python -m app.cli make-admin`)
   - `SponsorAsset.asset_type`
   - `TourneyParticipantCatch.catch_type`
 

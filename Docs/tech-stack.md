@@ -35,8 +35,14 @@ This document is a living reference — update it when a tool choice changes.
 ### pydantic-settings — config
 Type-safe settings loaded from `.env` / environment variables, validated at startup.
 
+### Google sign-in — httpx + Starlette SessionMiddleware (itsdangerous)
+**Choice:** Google is the only account system (no passwords). The OAuth 2.0 authorization-code flow (with PKCE) is implemented directly against Google's documented REST endpoints using **`httpx`** (a runtime dependency). Sessions are a **signed cookie** via Starlette's `SessionMiddleware`, which needs **`itsdangerous`**.
+**Why:** `google-api-python-client` / `google-auth-oauthlib` are synchronous and would block the event loop in an async-everywhere backend; the flow needs only the token endpoint, so `httpx` is simpler and testable with `httpx.MockTransport`. The `id_token` arrives server-to-server over TLS from Google's token endpoint, so (per Google's docs) no local signature verification or JWKS handling is needed; `aud`/`iss`/`exp` are still checked. A signed cookie needs no session table.
+**Trade-off:** a signed cookie can't be revoked server-side. Logout clears it, but a copied cookie stays valid until it expires (14 days) unless the user row is deleted or `SESSION_SECRET_KEY` is rotated (which logs everyone out).
+**Alternative considered:** `authlib`. Revisit it if tokens ever arrive via the browser (needs JWKS verification).
+
 ### pytest + pytest-asyncio + httpx — testing
-`asyncio_mode = "auto"` removes per-test `@pytest.mark.asyncio` boilerplate. Tests drive FastAPI via `httpx.AsyncClient` + `ASGITransport` — no real server needed.
+`asyncio_mode = "auto"` removes per-test `@pytest.mark.asyncio` boilerplate. Tests drive FastAPI via `httpx.AsyncClient` + `ASGITransport` — no real server needed. Outbound Google calls are faked by overriding the `get_http_client` dependency with an `httpx.MockTransport`-backed client.
 
 ---
 

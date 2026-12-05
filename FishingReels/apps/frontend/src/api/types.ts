@@ -38,6 +38,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Logout */
+        post: operations["logout_api_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Me */
+        get: operations["me_api_auth_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/anglers": {
         parameters: {
             query?: never;
@@ -48,7 +82,10 @@ export interface paths {
         /** List Anglers */
         get: operations["list_anglers_api_anglers_get"];
         put?: never;
-        /** Create Angler */
+        /**
+         * Create Angler
+         * @description Admin only — anglers normally get a profile on first sign-in.
+         */
         post: operations["create_angler_api_anglers_post"];
         delete?: never;
         options?: never;
@@ -238,6 +275,11 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** MeRead */
+        MeRead: {
+            user: components["schemas"]["UserRead"];
+            angler: components["schemas"]["AnglerRead"] | null;
+        };
         /**
          * StreamKeyListItem
          * @description Key metadata for listings — never carries the secret. A lost key is
@@ -344,6 +386,31 @@ export interface components {
          * @enum {string}
          */
         StreamStatus: "live" | "ended";
+        /** UserRead */
+        UserRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Email */
+            email: string;
+            /** Display Name */
+            display_name: string | null;
+            /** Avatar Url */
+            avatar_url: string | null;
+            user_type: components["schemas"]["UserType"];
+        };
+        /**
+         * UserType
+         * @description What kind of account a User is.
+         *
+         *     Only ``angler`` is reachable via sign-in; ``admin`` is granted by hand
+         *     (``python -m app.cli make-admin``). Stored as a native Postgres enum type
+         *     ``user_type``.
+         * @enum {string}
+         */
+        UserType: "angler" | "tourney" | "admin";
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -406,6 +473,44 @@ export interface operations {
                     "application/json": {
                         [key: string]: string;
                     };
+                };
+            };
+        };
+    };
+    logout_api_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    me_api_auth_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeRead"];
                 };
             };
         };
@@ -596,8 +701,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                slug: string;
                 key_id: string;
+                slug: string;
             };
             cookie?: never;
         };

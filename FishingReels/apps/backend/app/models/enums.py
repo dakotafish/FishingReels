@@ -42,3 +42,16 @@ class StreamStatus(str, enum.Enum):
 
     live = "live"
     ended = "ended"
+
+
+class UserType(str, enum.Enum):
+    """What kind of account a User is.
+
+    Only ``angler`` is reachable via sign-in; ``admin`` is granted by hand
+    (``python -m app.cli make-admin``). Stored as a native Postgres enum type
+    ``user_type``.
+    """
+
+    angler = "angler"
+    tourney = "tourney"
+    admin = "admin"

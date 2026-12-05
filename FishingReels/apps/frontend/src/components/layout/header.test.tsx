@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest"
 import { render, screen, fireEvent, within } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 
 import { Header } from "./header"
 
@@ -70,5 +71,68 @@ describe("Header", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: /About/ }))
     expect(onNav).toHaveBeenCalledWith("about")
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  })
+
+  describe("account", () => {
+    const account = { id: "u1", display_name: "Wade Fisher", avatar_url: null }
+
+    it("hides sign-in when no href is given (e.g. session still loading)", () => {
+      render(<Header />)
+      expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: "Account menu" })).not.toBeInTheDocument()
+    })
+
+    it("shows a real Sign in link when anonymous", () => {
+      render(<Header signInHref="/api/auth/google/login?next=%2F" />)
+      expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute(
+        "href",
+        "/api/auth/google/login?next=%2F",
+      )
+    })
+
+    it("opens the avatar menu with My profile and Sign out", async () => {
+      const user = userEvent.setup()
+      const onProfile = vi.fn()
+      const onSignOut = vi.fn()
+      render(
+        <Header
+          account={account}
+          signInHref="/x"
+          onProfile={onProfile}
+          onSignOut={onSignOut}
+        />,
+      )
+      expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole("button", { name: "Account menu" }))
+      await user.click(await screen.findByRole("menuitem", { name: "My profile" }))
+      expect(onProfile).toHaveBeenCalled()
+
+      await user.click(screen.getByRole("button", { name: "Account menu" }))
+      await user.click(await screen.findByRole("menuitem", { name: "Sign out" }))
+      expect(onSignOut).toHaveBeenCalled()
+    })
+
+    it("omits My profile when the user has no angler", async () => {
+      const user = userEvent.setup()
+      render(<Header account={account} onSignOut={vi.fn()} />)
+
+      await user.click(screen.getByRole("button", { name: "Account menu" }))
+      expect(await screen.findByRole("menuitem", { name: "Sign out" })).toBeInTheDocument()
+      expect(screen.queryByRole("menuitem", { name: "My profile" })).not.toBeInTheDocument()
+    })
+
+    it("offers sign-in and sign-out in the mobile drawer", () => {
+      const onSignOut = vi.fn()
+      const { rerender } = render(<Header signInHref="/login" />)
+      fireEvent.click(screen.getByRole("button", { name: "Open menu" }))
+      const drawer = screen.getByRole("dialog")
+      expect(within(drawer).getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login")
+
+      rerender(<Header account={account} onSignOut={onSignOut} />)
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Sign out" }))
+      expect(onSignOut).toHaveBeenCalled()
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    })
   })
 })
