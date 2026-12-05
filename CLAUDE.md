@@ -59,3 +59,20 @@ Outside the container:
 - **Named-volume staleness:** the `backend_venv` / `frontend_node_modules` named volumes cache old packages. After editing `pyproject.toml` or `package.json`, run `make clean` before `make up`, or the change won't take effect.
 - **Adding deps:** backend `uv add <pkg>` / `uv add --group dev <pkg>` in `apps/backend`; frontend `npm install <pkg>` in `apps/frontend`. TS-related peer-dep conflicts: use `npm install --legacy-peer-deps` (the project runs TypeScript 6 while some tools still pin `typescript@^5`).
 - **`.env` is gitignored** — new setup needs `cp .env.example .env` once.
+
+## Castline streaming pipeline (droplet side)
+
+The live streaming system is separate from this codebase: it runs on DigitalOcean droplets, not in Docker here. Phone (Moblin) → SRTLA bonded cellular → `ingest.castline.tv:5000` → MediaMTX → per-angler FFmpeg "tower" (graphics + commercial breaks) → the angler's own YouTube channel. Scripts live on the droplet in `/opt/commercials/bin/` (its own git repo, no remote), the replay/catch API in `/opt/replay/server.js`.
+
+- Docs are in [`Docs/Castline-Pipeline/`](Docs/Castline-Pipeline/README.md). **Read `System-Primer.md` before any pipeline work** — it wins over the other pipeline docs, and the live server wins over it. Verify on the box before asserting how something behaves.
+- Never print, commit or paste a stream key, OAuth client secret or refresh token. Keep server IP addresses, login details and open security issues out of tracked files too; refer to droplets by name (`Castline-build`). `pgrep -af ffmpeg` prints the stream key; use `systemctl is-active tower@<angler>`.
+- Towers must run on a dedicated-CPU droplet, never the shared build box. Never run one angler's tower on two boxes at once.
+- Never call YouTube's `liveStreams.update`; it caused a two-hour outage.
+
+## Project conventions
+
+- The product name is **Castline** — only the C capitalised, never "CastLine".
+- No fishing-related emojis anywhere (code, docs, UI copy, commits).
+- **Dave** is the client funding Castline: a former pro angler who sponsors anglers, business-savvy rather than technical.
+- **Measure, don't assert.** Don't state a cause or a cost that hasn't been verified, and say so when unsure. Measure CPU cost with `ps` sampling on a single tower with a synthetic source before designing around it. Check graphics geometry with FFmpeg `cropdetect` on a black background before editing live scripts, then confirm against live output. Detect single-frame events by YAVG frame counting on lossless `-qp 0` captures.
+- Prove a tower script change with `tower.sh <angler> --dry-run` (piped through `grep`) before committing it on the droplet.
